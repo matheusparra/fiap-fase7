@@ -6,3 +6,6 @@ boto3>=1.26
 SQLAlchemy>=2.0
 fastapi>=0.100.0
 uvicorn>=0.22.0
+plotly>=5.0
+folium>=0.14.0
+streamlit-folium>=0.15.0

@@ -1,50 +1,74 @@
-"""
-Monitoramento de sensores e disparo de alertas (Fase 5).
+import sqlite3
+import os
+import sys
+from pathlib import Path
 
-Este script consulta periodicamente o banco de dados em busca de leituras
-críticas e dispara alertas através do Amazon SNS, utilizando o módulo
-send_alert.py.
-"""
-import time
-from datetime import datetime
+# Adiciona diretório pai ao path para importar send_alert
+current_dir = Path(__file__).parent
+parent_dir = current_dir.parent
+sys.path.append(str(parent_dir))
 
-from ..fase2 import db_utils
-from . import send_alert
-from ..fase3 import control
+from aws_alerts.send_alert import send_sns_alert
 
+DB_PATH = parent_dir / "farm.db"
 
-INTERVALO_SEGUNDOS = 60  # frequência de verificação
-
-
-def verificar_leituras() -> None:
-    # Assume sensor_id 1 para umidade
-    leitura = db_utils.get_last_reading(1)
-    if leitura is None:
+def check_and_alert():
+    print(f"Verificando sensores no banco: {DB_PATH}")
+    
+    if not DB_PATH.exists():
+        print("Erro: Banco de dados não encontrado.")
         return
-    timestamp, moisture, ph, nutrients = leitura
-    mensagens = []
-    if moisture < control.UMIDADE_MIN:
-        mensagens.append(
-            f"Umidade baixa ({moisture:.1f}%), recomenda-se acionar a irrigação."
-        )
-    if not (control.PH_MIN <= ph <= control.PH_MAX):
-        mensagens.append(
-            f"pH fora da faixa ideal ({ph:.2f}). É necessário corrigir a acidez."
-        )
-    if mensagens:
-        texto = f"Alerta gerado em {datetime.now()}:\n" + "\n".join(mensagens)
-        send_alert.enviar_alerta(texto, "Alerta de Sensores FarmTech")
 
-
-def main() -> None:
-    print("Iniciando monitoramento de sensores para alertas...")
     try:
-        while True:
-            verificar_leituras()
-            time.sleep(INTERVALO_SEGUNDOS)
-    except KeyboardInterrupt:
-        print("Monitoramento de alertas encerrado.")
+        conn = sqlite3.connect(DB_PATH)
+        cursor = conn.cursor()
+        
+        # Consulta para pegar a última leitura de cada sensor
+        # Ajustado para schema do setup_agro_db.py (usa sectors.name como location)
+        query = """
+        SELECT s.id, s.type, sec.name as location, r.value, r.recorded_at
+        FROM sensors s
+        JOIN sectors sec ON s.sector_id = sec.id
+        JOIN sensor_readings r ON s.id = r.sensor_id
+        WHERE r.recorded_at = (
+            SELECT MAX(recorded_at) 
+            FROM sensor_readings r2 
+            WHERE r2.sensor_id = s.id
+        )
+        """
+        
+        cursor.execute(query)
+        rows = cursor.fetchall()
+        conn.close()
+        
+        alerts_sent = 0
+        
+        for row in rows:
+            sensor_id, sensor_type, location, value, recorded_at = row
+            
+            alert_msg = None
+            
+            # Regras de Negócio (Thresholds)
+            if sensor_type == 'soil_moisture' and value < 30:
+                alert_msg = f"ALERTA CRÍTICO: Umidade do solo BAIXA ({value}%) no sensor {sensor_id} ({location})."
+            
+            elif sensor_type == 'temperature' and value > 35:
+                alert_msg = f"ALERTA: Temperatura ALTA ({value}°C) no sensor {sensor_id} ({location})."
+                
+            elif sensor_type == 'co2_emission' and value > 1200:
+                alert_msg = f"ALERTA AMBIENTAL: Emissão de CO2 ALTA ({value}kg) no sensor {sensor_id} ({location})."
 
+            if alert_msg:
+                print(f"Disparando: {alert_msg}")
+                response = send_sns_alert(alert_msg, subject=f"FarmTech Alert: {sensor_type}")
+                print(f"Status AWS: {response}")
+                alerts_sent += 1
+                
+        if alerts_sent == 0:
+            print("Nenhum alerta necessário. Todos os sensores dentro da normalidade.")
+            
+    except Exception as e:
+        print(f"Erro ao verificar sensores: {e}")
 
 if __name__ == "__main__":
-    main()
+    check_and_alert()

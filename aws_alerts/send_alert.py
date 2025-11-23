@@ -1,30 +1,56 @@
-"""
-Envio de alertas via Amazon SNS (Fase 5).
-
-Para utilizar este script, configure as credenciais AWS no ambiente (AWS_ACCESS_KEY_ID,
-AWS_SECRET_ACCESS_KEY e AWS_REGION) e defina o ARN do tópico SNS abaixo.
-"""
-import os
-from typing import Optional
 import boto3
+import os
+from botocore.exceptions import NoCredentialsError, ClientError
 
-# ARN do tópico SNS criado na AWS.  Substitua pelo seu próprio ARN.
-TOPIC_ARN: Optional[str] = os.getenv("SNS_TOPIC_ARN", "arn:aws:sns:us-east-1:123456789012:FarmTechAlerts")
-
-
-def enviar_alerta(mensagem: str, subject: str = "Alerta FarmTech") -> None:
-    """Publica uma mensagem no tópico SNS.
-
-    Args:
-        mensagem: conteúdo do alerta.
-        subject: título do e‑mail/SMS.
+def send_sns_alert(message, topic_arn=None, subject="FarmTech Alert"):
     """
-    if not TOPIC_ARN:
-        raise ValueError("TOPIC_ARN não configurado")
-    sns = boto3.client("sns")
-    response = sns.publish(TopicArn=TOPIC_ARN, Message=mensagem, Subject=subject)
-    print(f"Mensagem enviada: {response['MessageId']}")
+    Envia um alerta via AWS SNS.
+    
+    Args:
+        message (str): O corpo da mensagem.
+        topic_arn (str): O ARN do tópico SNS. Se None, tenta pegar da env var AWS_SNS_TOPIC_ARN.
+        subject (str): Assunto do e-mail (se o protocolo for email).
+        
+    Returns:
+        str: Message ID se sucesso, ou mensagem de erro/mock.
+    """
+    
+    # Tenta pegar ARN do ambiente se não fornecido
+    if not topic_arn:
+        topic_arn = os.getenv("AWS_SNS_TOPIC_ARN")
+        
+    # Verifica credenciais (simples check se as vars existem)
+    aws_key = os.getenv("AWS_ACCESS_KEY_ID")
+    aws_secret = os.getenv("AWS_SECRET_ACCESS_KEY")
+    
+    if not aws_key or not aws_secret or not topic_arn:
+        print("[MOCK] Credenciais AWS ou Tópico ARN não configurados. Alerta simulado.")
+        print(f"[MOCK] Enviando para {topic_arn}: {subject} - {message}")
+        return f"Mock Alert Sent: {message[:20]}..."
 
+    try:
+        sns_client = boto3.client(
+            "sns",
+            aws_access_key_id=aws_key,
+            aws_secret_access_key=aws_secret,
+            region_name=os.getenv("AWS_REGION", "us-east-1")
+        )
+        
+        response = sns_client.publish(
+            TopicArn=topic_arn,
+            Message=message,
+            Subject=subject
+        )
+        
+        return response['MessageId']
+        
+    except NoCredentialsError:
+        return "Erro: Credenciais AWS não encontradas."
+    except ClientError as e:
+        return f"Erro AWS: {e}"
+    except Exception as e:
+        return f"Erro desconhecido: {e}"
 
 if __name__ == "__main__":
-    enviar_alerta("Teste de alerta do FarmTech", "Alerta de Teste")
+    # Teste local
+    print(send_sns_alert("Teste de alerta via terminal", subject="Teste Local"))

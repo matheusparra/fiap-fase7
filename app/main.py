@@ -30,6 +30,10 @@ app.add_middleware(
 app.include_router(sensores.router, prefix="/api/sensores", tags=["Sensores"])
 app.include_router(irrigacao.router, prefix="/api/irrigacao", tags=["Irrigação (ML)"])
 
+# Novo router da Fase 7
+from app.routers import alertas
+app.include_router(alertas.router, prefix="/api/alertas", tags=["Alertas AWS"])
+
 # Descomente abaixo quando tiver o arquivo routers/campos.py pronto
 # app.include_router(campos.router, prefix="/api/campos", tags=["Campos"])
 

@@ -1,0 +1,34 @@
+GUIA DE ENTREGA - GIT
+=====================
+
+Conforme solicitado no enunciado: "Confirmar com o grupo/prof se o nome do repo precisa, de fato, ser exatamente o nome do grupo."
+
+Caso precise criar um novo repositório com o nome do grupo (ex: "fiap-fase7-grupoX"), siga estes passos:
+
+1. Crie o novo repositório no GitHub (pode ser privado).
+2. No seu terminal, dentro da pasta do projeto (farmtech_fase7-main), execute:
+
+   # Remove a origem antiga (se houver)
+   git remote remove origin
+
+   # Adiciona o novo repositório como origem
+   git remote add origin https://github.com/SEU_USUARIO/NOME_DO_GRUPO.git
+
+   # Garante que você está na branch main (ou master)
+   git branch -M main
+
+   # Adiciona todos os arquivos
+   git add .
+
+   # Cria o commit de entrega
+   git commit -m "Entrega Final Fase 7 - Consolidação"
+
+   # Envia para o GitHub
+   git push -u origin main
+
+3. Se o repositório for privado, lembre-se de adicionar o professor como colaborador:
+   - GitHub do tutor: leoruiz197
+
+4. Gere o PDF do repositório ou apenas envie o link conforme as regras da FIAP.
+
+BOA SORTE!

@@ -225,6 +225,21 @@ Transformamos o **capataz da fazenda** (cargo tradicional de supervisão) em um 
 - Exportação de dados para CSV
 - Script R: Correlação entre Luminosidade e CO2
 
+### 👁️ Fase 6: Visão Computacional
+
+- **Detecção de Pragas**: Classificação de imagens de folhas (Soja/Milho)
+- **Diagnóstico**: Identificação de Ferrugem Asiática, Lagarta, Deficiências Nutricionais
+- **Simulação**: Upload de imagem no dashboard e processamento simulado
+
+### 🚨 Fase 7: Sistema de Alertas (AWS)
+
+- **Integração Cloud**: Uso de AWS SNS (Simple Notification Service)
+- **Monitoramento Contínuo**: Script `check_sensors.py` verifica banco de dados
+- **Disparo Automático**: Alertas por E-mail/SMS quando:
+  - Umidade do Solo < 30%
+  - Temperatura > 35°C
+  - CO2 > 1200 ppm
+
 ---
 
 ## 🚀 Como Executar
@@ -254,25 +269,30 @@ python fase2/setup_agro_db.py
 python fase2/populate_agro_data.py
 ```
 
-### 4. Inicie os Serviços
+### 4. Configure AWS (Opcional para Alertas Reais)
 
-#### Backend (API)
+Crie um arquivo `.env` na raiz ou configure variáveis de ambiente:
+
+```env
+AWS_ACCESS_KEY_ID=sua_chave
+AWS_SECRET_ACCESS_KEY=seu_segredo
+AWS_REGION=us-east-1
+AWS_SNS_TOPIC_ARN=arn:aws:sns:us-east-1:123456789012:FarmTechAlerts
+```
+*Sem essas credenciais, o sistema funcionará em modo "Mock" (Simulação).*
+
+### 5. Inicie o Dashboard Unificado (Fase 7)
+
 ```bash
-python -m uvicorn app.main:app --port 8000
+streamlit run dashboard.py
 ```
 
-#### Frontend (Dashboard)
-```bash
-python -m streamlit run fase4/streamlit_app.py
-```
-
-### 5. Acesse o Sistema
+### 6. Acesse o Sistema
 
 - **Dashboard**: http://localhost:8501
-- **API**: http://localhost:8000
-- **Documentação da API**: http://localhost:8000/docs
+- **Navegação**: Utilize a barra lateral para alternar entre as Fases 1 a 7.
 
-**Credenciais de Acesso**:
+**Credenciais de Acesso (Simulado)**:
 - Usuário: `admin`
 - Senha: `fiap2025`
 
@@ -282,23 +302,19 @@ python -m streamlit run fase4/streamlit_app.py
 
 ```
 farmtech_fase7-main/
-├── app/
-│   ├── main.py                 # FastAPI App
-│   ├── database.py             # Conexão DB (SQLite/Supabase)
-│   ├── routers/
-│   │   ├── sensores.py         # Endpoints de sensores
-│   │   └── irrigacao.py        # Endpoint de ML
-│   └── services/
-│       ├── sensor_service.py   # Lógica de negócio
-│       └── irrigacao_service.py
-├── fase2/
-│   ├── setup_agro_db.py        # Schema do banco
-│   ├── populate_agro_data.py   # Dados simulados (90 dias)
-│   └── db_utils.py             # Utilitários de conexão
-├── fase4/
-│   ├── streamlit_app.py        # Dashboard Streamlit
-│   ├── analysis.R              # Script R (correlação)
-│   └── export_r_data.py        # Exportação CSV para R
+├── dashboard.py                # 🚀 PONTO DE ENTRADA (Dashboard Unificado)
+├── aws_alerts/                 # 🚨 Fase 7: Alertas AWS
+│   ├── send_alert.py           # Envio de SNS
+│   └── check_sensors.py        # Monitoramento de Banco
+├── app/                        # Fase 5: Backend FastAPI
+│   ├── main.py                 
+│   └── ...
+├── fase1/                      # Fase 1: Dados Iniciais
+├── fase2/                      # Fase 2: Banco de Dados
+├── fase3/                      # Fase 3: IoT
+├── fase4/                      # Fase 4: Analytics (Streamlit Original)
+├── fase6/                      # Fase 6: Visão Computacional
+│   └── inferencia.py           # Lógica de detecção
 ├── farm.db                     # Banco SQLite local
 ├── requirements.txt            # Dependências Python
 └── README.md                   # Este arquivo
